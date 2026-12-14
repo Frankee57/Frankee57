@@ -52,6 +52,20 @@ describe('admin routes', () => {
     expect(Buffer.from(res.body).toString('utf8')).toBe('contenu du CV');
   });
 
+  it('accepts the admin key as a query parameter, for plain download links', async () => {
+    const filePath = join(process.env.UPLOADS_DIR, 'file-2');
+    writeFileSync(filePath, 'document partenaire');
+    const store = createStore();
+    const s = store.createSubmission({
+      type: 'partenaire',
+      reference: 'REF-DOC',
+      data: { centre: 'Atlas', documents: [{ id: 'file-2', path: filePath, mimeType: 'application/pdf', sizeBytes: 20 }] }
+    });
+    const res = await request(createApp(store)).get(`/admin/submissions/${s.id}/files/file-2?key=${KEY}`);
+    expect(res.status).toBe(200);
+    expect(Buffer.from(res.body).toString('utf8')).toBe('document partenaire');
+  });
+
   it('404s for an unknown file id on a submission', async () => {
     const store = createStore();
     const s = store.createSubmission({ type: 'carriere', reference: 'REF-CV2', data: { nom: 'Bo' } });
