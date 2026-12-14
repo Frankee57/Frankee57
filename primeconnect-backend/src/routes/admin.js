@@ -1,5 +1,13 @@
+import { createReadStream } from 'node:fs';
 import { Router } from 'express';
 import { submissionsToCsv, submissionsToXlsx } from '../export.js';
+
+function findSubmissionFile(submission, fileId) {
+  const candidates = [];
+  if (submission.data?.cv) candidates.push(submission.data.cv);
+  if (Array.isArray(submission.data?.documents)) candidates.push(...submission.data.documents);
+  return candidates.find((f) => f && f.id === fileId) ?? null;
+}
 
 export function createAdminRouter(store) {
   const router = Router();
@@ -29,6 +37,15 @@ export function createAdminRouter(store) {
     const submission = await store.updateSubmissionStatus(req.params.id, req.body.status);
     if (!submission) return res.status(404).json({ ok: false, message: 'Introuvable.' });
     res.json(submission);
+  });
+
+  router.get('/submissions/:id/files/:fileId', async (req, res) => {
+    const submission = await store.getSubmission(req.params.id);
+    if (!submission) return res.status(404).json({ ok: false, message: 'Introuvable.' });
+    const file = findSubmissionFile(submission, req.params.fileId);
+    if (!file) return res.status(404).json({ ok: false, message: 'Fichier introuvable.' });
+    res.setHeader('Content-Type', file.mimeType || 'application/octet-stream');
+    createReadStream(file.path).on('error', () => res.status(404).json({ ok: false, message: 'Fichier introuvable.' })).pipe(res);
   });
 
   router.get('/appointments', async (req, res) => {
